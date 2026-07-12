@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>رفع الصور إلى GitHub - روابط مباشرة</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+        }
+        body {
+            background: linear-gradient(135deg, #0d1117, #161b22);
+            color: #c9d1d9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            background: #21262d;
+            border-radius: 16px;
+            padding: 30px 25px;
+            width: 100%;
+            max-width: 500px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            border: 1px solid #30363d;
+        }
+        h2 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #58a6ff;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+            color: #c9d1d9;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            color: #c9d1d9;
+            font-size: 0.9rem;
+            transition: border 0.2s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #58a6ff;
+            box-shadow: 0 0 0 3px rgba(88,166,255,0.2);
+        }
+        input[type="file"] {
+            padding: 8px;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #238636;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #2ea043;
+        }
+        button:disabled {
+            background: #484f58;
+            cursor: not-allowed;
+        }
+        #preview {
+            margin-top: 15px;
+            text-align: center;
+        }
+        #preview img {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 8px;
+            border: 1px solid #30363d;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #0d1117;
+            border-radius: 8px;
+            border: 1px solid #30363d;
+            text-align: center;
+            display: none;
+            word-break: break-all;
+        }
+        .result a {
+            color: #58a6ff;
+            font-weight: bold;
+        }
+        .error {
+            color: #f85149;
+        }
+        .success {
+            color: #3fb950;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>📤 رفع صورة إلى GitHub</h2>
+        <div class="form-group">
+            <label for="token">رمز الوصول (GitHub Token)</label>
+            <input type="password" id="token" placeholder="ghp_xxxx أو github_pat_xxxx" required>
+        </div>
+        <div class="form-group">
+            <label for="owner">اسم المستخدم أو المنظمة (owner)</label>
+            <input type="text" id="owner" placeholder="example: myusername" required>
+        </div>
+        <div class="form-group">
+            <label for="repo">اسم المستودع (repo)</label>
+            <input type="text" id="repo" placeholder="example: my-images-repo" required>
+        </div>
+        <div class="form-group">
+            <label for="branch">اسم الفرع (branch)</label>
+            <input type="text" id="branch" value="main" placeholder="main أو master" required>
+        </div>
+        <div class="form-group">
+            <label for="folderPath">مسار الحفظ داخل المستودع (اختياري)</label>
+            <input type="text" id="folderPath" placeholder="مثال: images/ (اتركه فارغاً للجذر)">
+        </div>
+        <div class="form-group">
+            <label for="imageInput">اختر الصورة</label>
+            <input type="file" id="imageInput" accept="image/*" required>
+        </div>
+        <div id="preview"></div>
+        <button id="uploadBtn">رفع إلى GitHub</button>
+        <div id="result" class="result"></div>
+    </div>
+
+    <script>
+        const imageInput = document.getElementById('imageInput');
+        const preview = document.getElementById('preview');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const resultDiv = document.getElementById('result');
+
+        // معاينة الصورة
+        imageInput.addEventListener('change', () => {
+            const file = imageInput.files[0];
+            if (file && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    preview.innerHTML = `<img src="${e.target.result}" alt="معاينة">`;
+                };
+                reader.readAsDataURL(file);
+            } else {
+                preview.innerHTML = '';
+            }
+        });
+
+        uploadBtn.addEventListener('click', async () => {
+            const token = document.getElementById('token').value.trim();
+            const owner = document.getElementById('owner').value.trim();
+            const repo = document.getElementById('repo').value.trim();
+            const branch = document.getElementById('branch').value.trim() || 'main';
+            let folderPath = document.getElementById('folderPath').value.trim();
+            const file = imageInput.files[0];
+
+            resultDiv.style.display = 'block';
+            resultDiv.innerHTML = '⏳ جارٍ الرفع...';
+            uploadBtn.disabled = true;
+
+            // تحضير المسار
+            if (folderPath && !folderPath.endsWith('/')) {
+                folderPath += '/';
+            }
+            // اسم الملف مع تجنب التكرارات
+            const fileName = Date.now() + '_' + file.name.replace(/\s/g, '_');
+            const fullPath = folderPath + fileName;
+
+            try {
+                // تحويل الصورة إلى Base64
+                const base64Content = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result.split(',')[1]);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+
+                // استدعاء GitHub API
+                const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${fullPath}`;
+                const response = await fetch(apiUrl, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/vnd.github.v3+json'
+                    },
+                    body: JSON.stringify({
+                        message: `رفع صورة ${fileName}`,
+                        content: base64Content,
+                        branch: branch
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${fullPath}`;
+                    resultDiv.innerHTML = `
+                        <span class="success">✅ تم رفع الصورة بنجاح!</span><br>
+                        <a href="${rawUrl}" target="_blank">${rawUrl}</a><br>
+                        <button onclick="navigator.clipboard.writeText('${rawUrl}')" style="margin-top:10px; padding:6px 16px; background:#30363d; color:#c9d1d9; border:1px solid #484f58; border-radius:6px; cursor:pointer;">📋 نسخ الرابط</button>
+                    `;
+                } else {
+                    throw new Error(data.message || 'فشل الرفع');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">❌ حدث خطأ: ${error.message}</span>`;
+            } finally {
+                uploadBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
